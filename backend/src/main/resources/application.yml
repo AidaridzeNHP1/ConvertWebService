@@ -1,0 +1,59 @@
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/convert_service?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.MySQL8Dialect
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+server:
+  port: 8080
+
+logging:
+  level:
+    org.springframework: INFO
+    com.convertservice: DEBUG
+    org.hibernate.SQL: DEBUG
+
+app:
+  security:
+    jwt:
+      secret: ${APP_SECURITY_JWT_SECRET:your-secret-key-here-must-be-at-least-32-characters}
+      expiration: ${APP_SECURITY_JWT_EXPIRATION:86400000} # 24 hours in milliseconds
+  file:
+    upload-dir: ${APP_FILE_UPLOAD_DIR:./uploads}
+    allowed-extensions: ${APP_FILE_ALLOWED_EXTENSIONS:pdf,docx,doc,txt,html,htm,epub}
+  libreoffice:
+    enabled: ${APP_LIBREOFFICE_ENABLED:true}
+    path: ${APP_LIBREOFFICE_PATH:C:/Program Files/LibreOffice/program/soffice.exe}
+    timeout-seconds: ${APP_LIBREOFFICE_TIMEOUT_SECONDS:60}
+    temp-dir: ${APP_LIBREOFFICE_TEMP_DIR:${java.io.tmpdir}/convertservice-libreoffice}
+    pdf:
+      filter: writer_pdf_Export
+      image-quality: 95
+      reduce-image-resolution: false
+      max-image-resolution: 300
+      use-tagged-pdf: true
+      export-bookmarks: true
+      embed-standard-fonts: true
+      use-pdf-a: false
+  pdf2docx-service:
+    enabled: ${APP_PDF2DOCX_SERVICE_ENABLED:true}
+    url: ${APP_PDF2DOCX_SERVICE_URL:http://127.0.0.1:8090}
+    timeout-seconds: ${APP_PDF2DOCX_SERVICE_TIMEOUT_SECONDS:90}
+    min-output-bytes: ${APP_PDF2DOCX_SERVICE_MIN_OUTPUT_BYTES:1024}

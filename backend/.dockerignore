@@ -1,0 +1,6 @@
+target/
+uploads/
+logs/
+tmp/
+.idea/
+*.log

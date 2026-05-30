@@ -1,0 +1,75 @@
+services:
+  mysql:
+    image: mysql/mysql-server:8.0
+    platform: linux/amd64
+    container_name: convertservice-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-convert_service}
+      MYSQL_USER: ${MYSQL_USER:-convert_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-convert_password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_password}
+    ports:
+      - "${MYSQL_PORT:-3307}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u$${MYSQL_USER} -p$${MYSQL_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  pdf-converter-service:
+    build:
+      context: ./pdf-converter-service
+    container_name: convertservice-pdf-converter
+    restart: unless-stopped
+    ports:
+      - "${PDF_CONVERTER_PORT:-8090}:8090"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=5)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build:
+      context: ./backend
+    container_name: convertservice-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      pdf-converter-service:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-convert_service}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-convert_user}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-convert_password}
+      APP_SECURITY_JWT_SECRET: ${JWT_SECRET:-change-this-secret-key-to-at-least-32-characters}
+      APP_FILE_UPLOAD_DIR: /app/uploads
+      APP_LIBREOFFICE_ENABLED: "true"
+      APP_LIBREOFFICE_PATH: /usr/bin/soffice
+      APP_LIBREOFFICE_TEMP_DIR: /tmp/convertservice-libreoffice
+      APP_PDF2DOCX_SERVICE_ENABLED: "true"
+      APP_PDF2DOCX_SERVICE_URL: http://pdf-converter-service:8090
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - backend-uploads:/app/uploads
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080/api}
+    container_name: convertservice-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+
+volumes:
+  mysql-data:
+  backend-uploads:
